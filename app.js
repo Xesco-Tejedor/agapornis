@@ -1,4 +1,4 @@
-import {run} from './engine.js';
+import {run} from './engine.js?v=7';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let ctrl=null,sources=[],lastMd='';
