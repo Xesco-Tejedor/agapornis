@@ -14,39 +14,59 @@ export function parseJSON(text){
 export const FREE_MODELS=['openrouter/free','google/gemma-4-31b-it:free','nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free'];
 let current=0;
 export const currentModel=()=>FREE_MODELS[current%FREE_MODELS.length];
-const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const wait=(ms,signal)=>new Promise((res,rej)=>{
+  if(signal?.aborted)return rej(new DOMException('Aborted','AbortError'));
+  const t=setTimeout(res,ms);
+  signal?.addEventListener('abort',()=>{clearTimeout(t);rej(new DOMException('Aborted','AbortError'));},{once:true});
+});
+const POLLI='https://text.pollinations.ai/openai';
 
-export async function ai(system,user,{json=true,signal,fetcher=fetch,onSwitch,passes=3}={}){
+// Nunca se rinde por cupo: si todos los modelos gratuitos dicen 429/saturado, espera (1.ª espera 8 s, hasta 60 s) y repite
+// hasta que alguno responda o el usuario pulse Parar. Los fallos que no son de cupo (formato, 5xx) se reintentan unas pasadas.
+export async function ai(system,user,{json=true,signal,fetcher=fetch,onSwitch,onWait,limit}={}){
   const mk=model=>({systemInstruction:{parts:[{text:system}]},contents:[{role:'user',parts:[{text:user}]}],
     generationConfig:{temperature:0.4,...(json?{responseMimeType:'application/json'}:{})},freeModel:model});
-  // intentos: los modelos de OpenRouter en rotación empezando por el que funcionó último, y Gemini gratuito al final
   const route=[];
   for(let i=0;i<FREE_MODELS.length;i++)route.push({p:'openrouter',m:FREE_MODELS[(current+i)%FREE_MODELS.length]});
   route.push({p:'gemini',m:'gemini'});
-  let last,quota=false;
-  for(let pass=0;pass<passes;pass++){
-    if(pass>0)await wait(pass*5000);
+  route.push({p:'pollinations',m:'pollinations'});
+  let last,otherPasses=0;
+  for(let pass=0;;pass++){
+    let quota=false;
     for(const step of route){
       try{
-        const r=await fetcher(PROXY+(step.p==='openrouter'?'openrouter':''),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(mk(step.m)),signal});
-        let d;try{d=await r.json();}catch{last=new Error('El servicio de IA no devolvió JSON ('+r.status+').');continue;}
-        if(r.status===429||d.error?.code===429){quota=true;last=new Error('Todos los modelos gratuitos están agotados o saturados (429).');continue;}
-        if(!r.ok||d.error){last=new Error('La IA gratuita no está disponible ('+r.status+').');continue;}
-        const text=(d.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('').trim();
+        let text='',model=step.m;
+        if(step.p==='pollinations'){
+          const r=await fetcher(POLLI,{method:'POST',headers:{'Content-Type':'application/json'},signal,body:JSON.stringify({model:'openai',messages:[{role:'system',content:system},{role:'user',content:user}],...(json?{response_format:{type:'json_object'}}:{})})});
+          let d;try{d=await r.json();}catch{last=new Error('Pollinations no devolvió JSON ('+r.status+').');continue;}
+          if(r.status===429||r.status===402||d.error?.code===429){quota=true;last=new Error('Cupo gratuito agotado (429).');continue;}
+          if(!r.ok||d.error){last=new Error('Pollinations no disponible ('+r.status+').');continue;}
+          text=(d.choices?.[0]?.message?.content||'').trim();model='Pollinations';
+        }else{
+          const r=await fetcher(PROXY+(step.p==='openrouter'?'openrouter':''),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(mk(step.m)),signal});
+          let d;try{d=await r.json();}catch{last=new Error('El servicio de IA no devolvió JSON ('+r.status+').');continue;}
+          if(r.status===429||d.error?.code===429||d.error?.code===503){quota=true;last=new Error('Cupo gratuito agotado o saturado.');continue;}
+          if(!r.ok||d.error){last=new Error('La IA gratuita no está disponible ('+r.status+').');continue;}
+          text=(d.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('').trim();model=d.model||step.m;
+        }
         if(!text){last=new Error('La IA devolvió una respuesta vacía.');continue;}
         let out;
         if(json){try{out=parseJSON(text);}catch(e){last=e;continue;}}
         else{out=text;try{const o=parseJSON(text);const v=Object.values(o);if(v.length===1&&typeof v[0]==='string')out=v[0];}catch{}}
         if(step.p==='openrouter'){
           const idx=FREE_MODELS.indexOf(step.m);
-          if(idx!==current%FREE_MODELS.length&&onSwitch)onSwitch(d.model||step.m);
+          if(idx!==current%FREE_MODELS.length&&onSwitch)onSwitch(model);
           current=idx;
-        }
+        }else if(onSwitch)onSwitch(model);
         return out;
       }catch(e){if(e.name==='AbortError')throw e;last=e;}
     }
+    if(limit&&pass+1>=limit)throw last||new Error('No se pudo contactar con la IA.');
+    if(!quota&&++otherPasses>=3)throw last||new Error('No se pudo contactar con la IA.');
+    const secs=Math.min(8+pass*8,60);
+    if(onWait)onWait(secs,pass+1,quota);
+    await wait(secs*1000,signal);
   }
-  throw last||new Error('No se pudo contactar con la IA.');
 }
 
 export async function wikiSearch(q,lang,{signal,fetcher=fetch,limit=3}={}){
@@ -152,7 +172,7 @@ export async function refine(question,answers,sources,satisfied,opts){
 
 export async function run(question,maxRounds,hooks,{signal,fetcher=fetch}={}){
   // maxRounds: número o Infinity (sin límite). Se detiene al quedar satisfecha, al pulsar Parar o si la IA gratuita falla.
-  const opts={signal,fetcher,onSwitch:m=>hooks.status('Cambio de modelo gratuito: '+m)};
+  const opts={signal,fetcher,onSwitch:m=>hooks.status('Cambio de modelo gratuito: '+m),onWait:(s,n,q)=>hooks.status((q?'Cupo gratuito saturado':'IA gratuita no disponible')+'; reintento en '+s+' s (intento '+n+'). Pulsa Parar si no quieres esperar.')};
   const registry=[],answers=[];
   let feedback='',satisfied=false,last='',stopReason='',seen=new Set();const tried=[],notes=[];
   hooks.ask(question,1);
@@ -183,7 +203,7 @@ export async function run(question,maxRounds,hooks,{signal,fetcher=fetch}={}){
   }
   hooks.status('Depurando resultado…');
   let out;
-  try{out=await refine(question,answers,registry,satisfied,{fetcher});}
+  try{out=await refine(question,answers,registry,satisfied,{fetcher,limit:4});}
   catch(e){out={resumen:last,puntos:[],limites:'No se pudo depurar: se muestra la última respuesta.'};}
   const extra=[stopReason,...new Set(notes)].filter(Boolean).join(' ');
   if(extra)out.limites=(extra+' '+(out.limites||'')).trim();
