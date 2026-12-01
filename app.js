@@ -1,0 +1,54 @@
+import {run} from './engine.js';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let ctrl=null,sources=[],lastMd='';
+
+function cite(text){ // escapa y convierte [n] en enlaces a la fuente
+  return esc(text).replace(/\[(\d{1,2})\]/g,(m,n)=>{const s=sources.find(x=>x.n==n);return s?`<a href="${esc(s.url)}" target="_blank" rel="noopener">[${n}]</a>`:m;});
+}
+function msg(box,label,html,cls=''){
+  const d=document.createElement('div');d.className='msg '+cls;d.innerHTML=`<small>${esc(label)}</small>${html}`;
+  box.appendChild(d);box.scrollTop=box.scrollHeight;
+}
+function reset(){$('v1').innerHTML='';$('v2').innerHTML='';$('res').innerHTML='<p class="vacio">Trabajando…</p>';sources=[];lastMd='';$('btnCopiar').disabled=$('btnDescargar').disabled=true;}
+function setBusy(b){$('btnIniciar').disabled=b;$('btnParar').disabled=!b;$('pregunta').disabled=b;$('rondas').disabled=b;}
+
+$('btnGuia').addEventListener('click',()=>{const g=$('guia');g.hidden=!g.hidden;$('btnGuia').setAttribute('aria-expanded',String(!g.hidden));});
+$('btnParar').addEventListener('click',()=>ctrl&&ctrl.abort());
+
+$('form').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const q=$('pregunta').value.trim();if(!q)return;
+  reset();setBusy(true);ctrl=new AbortController();
+  const max=parseInt($('rondas').value,10)||3;
+  const hooks={
+    status:t=>{$('estado').textContent=t;},
+    ask:(t,r)=>msg($('v1'),r===1?'Pregunta inicial':`Repregunta · ronda ${r}`,`<p>${esc(t)}</p>`),
+    answer:(t,r,found,queries,reg)=>{sources=reg;msg($('v2'),`Respuesta · ronda ${r} · ${found.length} fuentes`,`<p>${cite(t).replace(/\n+/g,'</p><p>')}</p>`);},
+    verdict:(j,r)=>msg($('v1'),`Valoración · ronda ${r}`,`<p>${j.satisfied?'✔ Satisfecha. ':'✘ No satisfecha. '}${esc(j.reason)}</p>`,j.satisfied?'ok':''),
+    final:(out,reg,sat)=>{sources=reg;render(q,out,reg,sat);}
+  };
+  try{
+    await run(q,max,hooks,{signal:ctrl.signal});
+    $('estado').textContent='Terminado';
+  }catch(err){
+    $('estado').textContent='';
+    const m=err.name==='AbortError'?'Detenido por ti.':err.message;
+    $('res').innerHTML=`<p class="error">${esc(m)}</p>`+($('v2').children.length?'<p class="vacio">Las rondas ya hechas siguen visibles arriba.</p>':'');
+  }finally{setBusy(false);ctrl=null;}
+});
+
+function render(q,out,reg,sat){
+  const used=new Set([...(out.resumen+out.puntos.join(' ')).matchAll(/\[(\d+)\]/g)].map(m=>+m[1]));
+  const list=reg.filter(s=>used.has(s.n));
+  let html=`<div class="res"><p>${cite(out.resumen)}</p>`;
+  if(out.puntos.length)html+='<h3>Puntos</h3><ul>'+out.puntos.map(p=>`<li>${cite(p)}</li>`).join('')+'</ul>';
+  if(out.limites)html+=`<h3>Límites</h3><p>${cite(out.limites)}</p>`;
+  html+=`<h3>Fuentes</h3>`+(list.length?'<ol style="list-style:none;padding-left:0">'+list.map(s=>`<li>[${s.n}] <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a> (Wikipedia ${s.lang})</li>`).join('')+'</ol>':'<p class="vacio">Ninguna fuente citada.</p>');
+  html+=`<p class="vacio">${sat?'La ventana 1 quedó satisfecha.':'La ventana 1 no quedó del todo satisfecha al llegar al máximo de rondas.'}</p></div>`;
+  $('res').innerHTML=html;
+  lastMd=`# ${q}\n\n${out.resumen}\n\n`+(out.puntos.length?'## Puntos\n'+out.puntos.map(p=>'- '+p).join('\n')+'\n\n':'')+(out.limites?`## Límites\n${out.limites}\n\n`:'')+'## Fuentes\n'+list.map(s=>`[${s.n}] ${s.title} - ${s.url}`).join('\n')+'\n';
+  $('btnCopiar').disabled=$('btnDescargar').disabled=false;
+}
+$('btnCopiar').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(lastMd);$('estado').textContent='Copiado';}catch{$('estado').textContent='No se pudo copiar';}});
+$('btnDescargar').addEventListener('click',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lastMd],{type:'text/markdown'}));a.download='coloquio.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);});

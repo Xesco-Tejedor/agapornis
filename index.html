@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Coloquio · dos voces, un resultado</title>
+<meta name="theme-color" content="#161215">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <img src="icon.svg" alt="" width="36" height="36">
+  <div><h1>Coloquio</h1><p class="lema">Una voz pregunta. La otra responde hasta dejarla satisfecha.</p></div>
+  <button id="btnGuia" class="ghost" type="button" aria-expanded="false" aria-controls="guia">Guía</button>
+</header>
+
+<section id="guia" class="guia" hidden>
+  <p><b>Cómo funciona.</b> Escribes una pregunta en la ventana 1. La ventana 2 busca en Wikipedia (español e inglés), redacta una respuesta con lo que encuentra y cita las fuentes. La ventana 1 la valora: si falta algo, repregunta y la ventana 2 busca de nuevo. Se detiene cuando la ventana 1 queda satisfecha o al llegar al máximo de rondas. La ventana compartida guarda el resultado depurado.</p>
+  <p><b>Límites.</b> Solo busca en Wikipedia: sirve para conceptos, personas, obras y lugares, no para noticias del día ni precios. Las dos voces son IA gratuita y pueden equivocarse; contrasta siempre con las fuentes. La pregunta y los fragmentos hallados se envían a un servicio de IA gratuito; no escribas datos personales. Si el cupo gratuito se agota, se detiene y lo dice; no hay pagos.</p>
+</section>
+
+<form id="form" class="entrada">
+  <label for="pregunta">Pregunta inicial</label>
+  <div class="fila">
+    <input id="pregunta" type="text" maxlength="400" placeholder="Por ejemplo: ¿cómo se conserva un programa de ZX Spectrum en cinta?" autocomplete="off" required>
+    <button id="btnIniciar" type="submit">Empezar</button>
+    <button id="btnParar" type="button" class="ghost" disabled>Parar</button>
+  </div>
+  <div class="fila opciones">
+    <label for="rondas">Rondas máximas</label>
+    <select id="rondas"><option>2</option><option selected>3</option><option>4</option><option>5</option></select>
+    <span id="estado" role="status" aria-live="polite"></span>
+  </div>
+</form>
+
+<main class="ventanas">
+  <section class="ventana" aria-labelledby="t1">
+    <h2 id="t1"><span class="punto p1"></span>Ventana 1 · Pregunta</h2>
+    <div id="v1" class="texto" tabindex="0"></div>
+  </section>
+  <section class="ventana" aria-labelledby="t2">
+    <h2 id="t2"><span class="punto p2"></span>Ventana 2 · Respuesta</h2>
+    <div id="v2" class="texto" tabindex="0"></div>
+  </section>
+</main>
+
+<section class="ventana resultados" aria-labelledby="t3">
+  <h2 id="t3"><span class="punto p3"></span>Resultados compartidos
+    <span class="acciones"><button id="btnCopiar" type="button" class="ghost" disabled>Copiar</button><button id="btnDescargar" type="button" class="ghost" disabled>Descargar .md</button></span>
+  </h2>
+  <div id="res" class="texto" tabindex="0"><p class="vacio">Aquí aparecerá la respuesta depurada, con sus fuentes.</p></div>
+</section>
+
+<footer>Datos: Wikipedia (CC BY-SA). IA gratuita compartida. Nada se guarda fuera de esta página.</footer>
+<script type="module" src="app.js?v=1"></script>
+</body>
+</html>
