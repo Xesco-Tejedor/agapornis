@@ -1,9 +1,9 @@
-# Coloquio
+# Agapurnis
 
-Dos ventanas de texto y una de resultados compartidos. En la ventana 1 escribes una pregunta; la ventana 2 busca en Wikipedia (es/en), responde citando fuentes y la ventana 1 la valora y repregunta hasta quedar satisfecha o llegar al máximo de rondas. La ventana compartida muestra el resultado depurado con sus fuentes.
+Dos ventanas de texto y una de resultados compartidos. En la ventana 1 escribes una pregunta; la ventana 2 busca en la web abierta (DuckDuckGo, leyendo las primeras páginas) y en Wikipedia, responde citando fuentes y la ventana 1 la valora y repregunta hasta quedar satisfecha (iteraciones sin límite; se detiene con Parar o si la IA gratuita se agota). La ventana compartida muestra el resultado depurado con sus fuentes.
 
-[Abrir Coloquio](https://xesco-tejedor.github.io/coloquio/)
+[Abrir Agapurnis](https://xesco-tejedor.github.io/agapurnis/)
 
-- IA gratuita (proxy compartido de Cloudflare con OpenRouter free y Gemini sin facturación). Sin pagos; si el cupo se agota, se detiene y lo dice.
-- Solo Wikipedia como fuente: sirve para conceptos, personas, obras y lugares; no para noticias del día ni precios.
+- IA gratuita: rota entre modelos gratuitos de OpenRouter (openrouter/free, Gemma 4 31B, Nemotron Nano) y, si todos fallan, Gemini sin facturación, a través del proxy compartido de Cloudflare. Cada llamada lleva todo el contexto, así que cambiar de modelo no pierde nada. Sin pagos; si el cupo se agota, se detiene y lo dice.
+- Búsqueda web gratuita sin claves ni cuentas: DuckDuckGo (HTML) y lector r.jina.ai, con tope de ~20 peticiones/minuto; si falla, usa solo Wikipedia y lo avisa. Sin acceso a páginas con registro o de pago.
 - Estado de verificación: interfaz probada en escritorio y móvil con una IA simulada. La prueba con la IA real depende del cupo gratuito y se anota abajo cuando se haga.

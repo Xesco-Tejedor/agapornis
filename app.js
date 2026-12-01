@@ -20,7 +20,7 @@ $('form').addEventListener('submit',async e=>{
   e.preventDefault();
   const q=$('pregunta').value.trim();if(!q)return;
   reset();setBusy(true);ctrl=new AbortController();
-  const max=parseInt($('rondas').value,10)||3;
+  const max=$('rondas').value==='0'?Infinity:(parseInt($('rondas').value,10)||Infinity);
   const hooks={
     status:t=>{$('estado').textContent=t;},
     ask:(t,r)=>msg($('v1'),r===1?'Pregunta inicial':`Repregunta · ronda ${r}`,`<p>${esc(t)}</p>`),
@@ -44,11 +44,11 @@ function render(q,out,reg,sat){
   let html=`<div class="res"><p>${cite(out.resumen)}</p>`;
   if(out.puntos.length)html+='<h3>Puntos</h3><ul>'+out.puntos.map(p=>`<li>${cite(p)}</li>`).join('')+'</ul>';
   if(out.limites)html+=`<h3>Límites</h3><p>${cite(out.limites)}</p>`;
-  html+=`<h3>Fuentes</h3>`+(list.length?'<ol style="list-style:none;padding-left:0">'+list.map(s=>`<li>[${s.n}] <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a> (Wikipedia ${s.lang})</li>`).join('')+'</ol>':'<p class="vacio">Ninguna fuente citada.</p>');
-  html+=`<p class="vacio">${sat?'La ventana 1 quedó satisfecha.':'La ventana 1 no quedó del todo satisfecha al llegar al máximo de rondas.'}</p></div>`;
+  html+=`<h3>Fuentes</h3>`+(list.length?'<ol style="list-style:none;padding-left:0">'+list.map(s=>`<li>[${s.n}] <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a> (${esc(s.src)})</li>`).join('')+'</ol>':'<p class="vacio">Ninguna fuente citada.</p>');
+  html+=`<p class="vacio">${sat?'La ventana 1 quedó satisfecha.':'La ventana 1 no quedó satisfecha del todo.'}</p></div>`;
   $('res').innerHTML=html;
   lastMd=`# ${q}\n\n${out.resumen}\n\n`+(out.puntos.length?'## Puntos\n'+out.puntos.map(p=>'- '+p).join('\n')+'\n\n':'')+(out.limites?`## Límites\n${out.limites}\n\n`:'')+'## Fuentes\n'+list.map(s=>`[${s.n}] ${s.title} - ${s.url}`).join('\n')+'\n';
   $('btnCopiar').disabled=$('btnDescargar').disabled=false;
 }
 $('btnCopiar').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(lastMd);$('estado').textContent='Copiado';}catch{$('estado').textContent='No se pudo copiar';}});
-$('btnDescargar').addEventListener('click',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lastMd],{type:'text/markdown'}));a.download='coloquio.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);});
+$('btnDescargar').addEventListener('click',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lastMd],{type:'text/markdown'}));a.download='agapurnis.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);});
