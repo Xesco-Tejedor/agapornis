@@ -38,3 +38,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,.texto:focus-visib
 a{color:var(--cyan)}
 .error{color:#ff8a80}
 footer{margin:14px 0 6px;color:var(--mute);font-size:.75rem;text-align:center}
+
+.adjunto{display:flex;gap:8px;align-items:center;color:var(--amber,#ffb300);font-size:.9rem}
+.adjunto button{padding:2px 8px}

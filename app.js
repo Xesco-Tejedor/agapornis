@@ -1,4 +1,5 @@
 import {run} from './engine.js?v=8';
+const MAXF=6000;let adj=null;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let ctrl=null,sources=[],lastMd='';
@@ -11,14 +12,23 @@ function msg(box,label,html,cls=''){
   box.appendChild(d);box.scrollTop=box.scrollHeight;
 }
 function reset(){$('v1').innerHTML='';$('v2').innerHTML='';$('res').innerHTML='<p class="vacio">Trabajando…</p>';sources=[];lastMd='';$('btnCopiar').disabled=$('btnDescargar').disabled=true;}
-function setBusy(b){$('btnIniciar').disabled=b;$('btnParar').disabled=!b;$('pregunta').disabled=b;$('rondas').disabled=b;}
+$('btnAdjuntar').addEventListener('click',()=>$('archivo').click());
+$('btnQuitar').addEventListener('click',()=>{adj=null;$('archivo').value='';$('adjunto').hidden=true;});
+$('archivo').addEventListener('change',async()=>{
+  const f=$('archivo').files[0];if(!f)return;
+  if(!/\.(txt|md)$/i.test(f.name)){$('estado').textContent='Solo se admiten archivos de texto: .txt o .md';$('archivo').value='';return;}
+  let t=(await f.text()).trim();const cut=t.length>MAXF;if(cut)t=t.slice(0,MAXF);
+  adj={name:f.name,text:t};$('adjuntoNombre').textContent='📎 '+f.name+(cut?` (se usan los primeros ${MAXF} caracteres)`:'');$('adjunto').hidden=false;$('estado').textContent='';
+});
+function setBusy(b){$('btnIniciar').disabled=b;$('btnParar').disabled=!b;$('pregunta').disabled=b;$('btnAdjuntar').disabled=b;$('btnQuitar').disabled=b;$('rondas').disabled=b;}
 
 $('btnGuia').addEventListener('click',()=>{const g=$('guia');g.hidden=!g.hidden;$('btnGuia').setAttribute('aria-expanded',String(!g.hidden));});
 $('btnParar').addEventListener('click',()=>ctrl&&ctrl.abort());
 
 $('form').addEventListener('submit',async e=>{
   e.preventDefault();
-  const q=$('pregunta').value.trim();if(!q)return;
+  const typed=$('pregunta').value.trim();if(!typed&&!adj){$('estado').textContent='Escribe una pregunta o adjunta un archivo .txt o .md';return;}
+  const q=(typed||'Resume y analiza el archivo adjunto y busca información para completarlo.')+(adj?`\n\n[Archivo adjunto: ${adj.name}]\n${adj.text}`:'');
   reset();setBusy(true);ctrl=new AbortController();
   const max=$('rondas').value==='0'?Infinity:(parseInt($('rondas').value,10)||Infinity);
   const hooks={

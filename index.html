@@ -23,10 +23,13 @@
 <form id="form" class="entrada">
   <label for="pregunta">Pregunta inicial</label>
   <div class="fila">
-    <input id="pregunta" type="text" maxlength="400" placeholder="Por ejemplo: ¿cómo se conserva un programa de ZX Spectrum en cinta?" autocomplete="off" required>
+    <input id="pregunta" type="text" maxlength="400" placeholder="Escribe tu pregunta. Puedes adjuntar archivos de texto (.txt o .md)" autocomplete="off">
+    <button id="btnAdjuntar" type="button" class="ghost" title="Adjuntar archivo de texto (.txt o .md)">📎 Adjuntar</button>
+    <input id="archivo" type="file" accept=".txt,.md,text/plain,text/markdown" hidden>
     <button id="btnIniciar" type="submit">Empezar</button>
     <button id="btnParar" type="button" class="ghost" disabled>Parar</button>
   </div>
+  <div id="adjunto" class="adjunto" hidden><span id="adjuntoNombre"></span> <button id="btnQuitar" type="button" class="ghost" aria-label="Quitar archivo">✕</button></div>
   <div class="fila opciones">
     <label for="rondas">Rondas</label>
     <select id="rondas"><option value="0" selected>Sin límite</option><option>3</option><option>5</option><option>10</option></select>
@@ -53,6 +56,6 @@
 </section>
 
 <footer>Fuentes: web abierta (DuckDuckGo) y Wikipedia (CC BY-SA). IA gratuita compartida. Nada se guarda fuera de esta página.</footer>
-<script type="module" src="app.js?v=8"></script>
+<script type="module" src="app.js?v=9"></script>
 </body>
 </html>
