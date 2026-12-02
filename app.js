@@ -7,7 +7,25 @@ let ctrl=null,sources=[],lastMd='';
 function cite(text){ // escapa y convierte [n] en enlaces a la fuente
   return esc(text).replace(/\[(\d{1,2})\]/g,(m,n)=>{const s=sources.find(x=>x.n==n);return s?`<a href="${esc(s.url)}" target="_blank" rel="noopener">[${n}]</a>`:m;});
 }
+let AC=null,mute=localStorage.getItem('agapornisMute')==='1';
+function chirp(win){
+  if(mute)return;
+  try{
+    AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();
+    const t0=AC.currentTime+0.02;
+    const notes=win==='v1'?[[0,.09,2600,3900],[.12,.09,2800,4200],[.24,.14,3000,4600]]:[[0,.16,1900,2700],[.2,.16,2300,1700],[.4,.2,1800,2900]];
+    for(const [s,d,f0,f1] of notes){
+      const o=AC.createOscillator(),g=AC.createGain(),l=AC.createOscillator(),lg=AC.createGain();
+      o.type=win==='v1'?'sine':'triangle';
+      o.frequency.setValueAtTime(f0,t0+s);o.frequency.exponentialRampToValueAtTime(f1,t0+s+d);
+      l.frequency.value=38;lg.gain.value=win==='v1'?60:90;l.connect(lg);lg.connect(o.frequency);
+      g.gain.setValueAtTime(0.0001,t0+s);g.gain.exponentialRampToValueAtTime(0.12,t0+s+0.015);g.gain.exponentialRampToValueAtTime(0.0001,t0+s+d);
+      o.connect(g);g.connect(AC.destination);o.start(t0+s);l.start(t0+s);o.stop(t0+s+d+0.02);l.stop(t0+s+d+0.02);
+    }
+  }catch(e){}
+}
 function msg(box,label,html,cls=''){
+  chirp(box.id);
   const d=document.createElement('div');d.className='msg '+cls;d.innerHTML=`<small>${esc(label)}</small>${html}`;
   box.appendChild(d);box.scrollTop=box.scrollHeight;
 }
@@ -62,3 +80,9 @@ function render(q,out,reg,sat){
 }
 $('btnCopiar').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(lastMd);$('estado').textContent='Copiado';}catch{$('estado').textContent='No se pudo copiar';}});
 $('btnDescargar').addEventListener('click',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lastMd],{type:'text/markdown'}));a.download='agapornis.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);});
+
+const bs=$('btnSonido');
+function pintaSonido(){bs.textContent=mute?'🔇':'🔊';bs.setAttribute('aria-pressed',String(!mute));bs.title=mute?'Activar el canto del agapornis':'Silenciar el canto del agapornis';}
+bs.addEventListener('click',()=>{mute=!mute;localStorage.setItem('agapornisMute',mute?'1':'0');pintaSonido();if(!mute)chirp('v1');});
+pintaSonido();
+$('form').addEventListener('submit',()=>{try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume();}catch(e){}},true);
