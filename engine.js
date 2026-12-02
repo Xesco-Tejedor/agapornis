@@ -41,6 +41,7 @@ export async function detectOllama({fetcher=fetch,force=false}={}){
   }catch{ollamaInfo.model=null;}
   return ollamaInfo.model;
 }
+export const GEMMA=['gemma-4-31b-it','gemma-4-26b-a4b-it'];
 const POLLI='https://text.pollinations.ai/openai';
 
 // Nunca se rinde por cupo: si todos los modelos gratuitos dicen 429/saturado, espera (1.ª espera 8 s, hasta 60 s) y repite
@@ -52,6 +53,7 @@ export async function ai(system,user,{json=true,signal,fetcher=fetch,onSwitch,on
   const om=await detectOllama({fetcher});
   if(om)route.push({p:'ollama',m:om});
   for(let i=0;i<FREE_MODELS.length;i++)route.push({p:'openrouter',m:FREE_MODELS[(current+i)%FREE_MODELS.length]});
+  for(const g of GEMMA)route.push({p:'gemma',m:g});
   route.push({p:'gemini',m:'gemini'});
   route.push({p:'pollinations',m:'pollinations'});
   let last,otherPasses=0;
@@ -71,6 +73,14 @@ export async function ai(system,user,{json=true,signal,fetcher=fetch,onSwitch,on
           if(r.status===429||r.status===402||d.error?.code===429){quota=true;last=new Error('Cupo gratuito agotado (429).');continue;}
           if(!r.ok||d.error){last=new Error('Pollinations no disponible ('+r.status+').');continue;}
           text=(d.choices?.[0]?.message?.content||'').trim();model='Pollinations';
+        }else if(step.p==='gemma'){
+          // Gemma 4 por la API de Google (misma clave del Worker). Sin modo JSON ni systemInstruction: el sistema va dentro del mensaje.
+          const body={contents:[{role:'user',parts:[{text:system+'\n\n'+user+(json?'\n\nResponde SOLO con JSON válido.':'')}]}],generationConfig:{temperature:0.4},freeModel:step.m};
+          const r=await fetcher(PROXY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal});
+          let d;try{d=await r.json();}catch{last=new Error('Gemma 4 no devolvió JSON ('+r.status+').');continue;}
+          if(r.status===429||d.error?.code===429||d.error?.code===503){quota=true;last=new Error('Cupo gratuito agotado o saturado.');continue;}
+          if(!r.ok||d.error){last=new Error('Gemma 4 no disponible ('+r.status+').');continue;}
+          text=(d.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('').trim();model='Gemma 4 · '+step.m;
         }else{
           const r=await fetcher(PROXY+(step.p==='openrouter'?'openrouter':''),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(mk(step.m)),signal});
           let d;try{d=await r.json();}catch{last=new Error('El servicio de IA no devolvió JSON ('+r.status+').');continue;}
