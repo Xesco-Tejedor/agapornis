@@ -2,7 +2,7 @@ import {run} from './engine.js?v=8';
 const MAXF=6000;let adj=null;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let ctrl=null,sources=[],lastMd='';
+let ctrl=null,sources=[],lastMd='',lastReport='',trail=[],nRounds=0;
 
 function cite(text){ // escapa y convierte [n] en enlaces a la fuente
   return esc(text).replace(/\[(\d{1,2})\]/g,(m,n)=>{const s=sources.find(x=>x.n==n);return s?`<a href="${esc(s.url)}" target="_blank" rel="noopener">[${n}]</a>`:m;});
@@ -29,7 +29,7 @@ function msg(box,label,html,cls=''){
   const d=document.createElement('div');d.className='msg '+cls;d.innerHTML=`<small>${esc(label)}</small>${html}`;
   box.appendChild(d);box.scrollTop=box.scrollHeight;
 }
-function reset(){$('v1').innerHTML='';$('v2').innerHTML='';$('res').innerHTML='<p class="vacio">Trabajando…</p>';sources=[];lastMd='';$('btnCopiar').disabled=$('btnDescargar').disabled=true;}
+function reset(){$('v1').innerHTML='';$('v2').innerHTML='';$('res').innerHTML='<p class="vacio">Trabajando…</p>';sources=[];lastMd='';lastReport='';trail=[];nRounds=0;$('btnCopiar').disabled=$('btnDescargar').disabled=$('btnInforme').disabled=true;}
 $('btnAdjuntar').addEventListener('click',()=>$('archivo').click());
 $('btnQuitar').addEventListener('click',()=>{adj=null;$('archivo').value='';$('adjunto').hidden=true;});
 $('archivo').addEventListener('change',async()=>{
@@ -51,10 +51,10 @@ $('form').addEventListener('submit',async e=>{
   const max=$('rondas').value==='0'?Infinity:(parseInt($('rondas').value,10)||Infinity);
   const hooks={
     status:t=>{$('estado').textContent=t;},
-    ask:(t,r)=>msg($('v1'),r===1?'Pregunta inicial':`Repregunta · ronda ${r}`,`<p>${esc(t)}</p>`),
-    answer:(t,r,found,queries,reg)=>{sources=reg;msg($('v2'),`Respuesta · ronda ${r} · ${found.length} fuentes`,`<p>${cite(t).replace(/\n+/g,'</p><p>')}</p>`);},
+    ask:(t,r)=>{if(r>1)trail.push(`Ronda ${r}: ${t}`);return msg($('v1'),r===1?'Pregunta inicial':`Repregunta · ronda ${r}`,`<p>${esc(t)}</p>`);},
+    answer:(t,r,found,queries,reg)=>{nRounds=Math.max(nRounds,r);sources=reg;msg($('v2'),`Respuesta · ronda ${r} · ${found.length} fuentes`,`<p>${cite(t).replace(/\n+/g,'</p><p>')}</p>`);},
     verdict:(j,r)=>msg($('v1'),`Valoración · ronda ${r}`,`<p>${j.satisfied?'✔ Satisfecha. ':'✘ No satisfecha. '}${esc(j.reason)}</p>`,j.satisfied?'ok':''),
-    final:(out,reg,sat)=>{sources=reg;render(q,out,reg,sat);}
+    final:(out,reg,sat)=>{sources=reg;render(q,out,reg,sat);buildReport(typed,out,reg,sat);}
   };
   try{
     await run(q,max,hooks,{signal:ctrl.signal});
@@ -78,6 +78,16 @@ function render(q,out,reg,sat){
   lastMd=`# ${q}\n\n${out.resumen}\n\n`+(out.puntos.length?'## Puntos\n'+out.puntos.map(p=>'- '+p).join('\n')+'\n\n':'')+(out.limites?`## Límites\n${out.limites}\n\n`:'')+'## Fuentes\n'+list.map(s=>`[${s.n}] ${s.title} - ${s.url}`).join('\n')+'\n';
   $('btnCopiar').disabled=$('btnDescargar').disabled=false;
 }
+function buildReport(typed,out,reg,sat){
+  const used=new Set([...(out.resumen+out.puntos.join(' ')).matchAll(/\[(\d+)\]/g)].map(m=>+m[1]));
+  const list=reg.filter(s=>used.has(s.n));
+  const fecha=new Date().toLocaleString('es-ES');
+  const q=(typed||'(sin texto: solo archivo adjunto)')+(adj?`\n\nArchivo adjunto: ${adj.name}`:'');
+  const firstSentences=(out.resumen.match(/[^.!?]+[.!?]+(\s*\[\d+\])*/g)||[out.resumen]).slice(0,2).join(' ').trim();
+  lastReport=`# Informe de Agapornis\n\n_${fecha}_\n\n## Pregunta inicial\n${q}\n\n## Resumen de lo conseguido\n${firstSentences}\n\n**Rondas:** ${nRounds||1}. **Resultado:** ${sat?'la ventana 1 quedó satisfecha.':'la ventana 1 no quedó satisfecha del todo.'}\n\n## Respuesta depurada\n${out.resumen}\n\n`+(out.puntos.length?'### Puntos\n'+out.puntos.map(p=>'- '+p).join('\n')+'\n\n':'')+(out.limites?`## Límites\n${out.limites}\n\n`:'')+(trail.length?'## Recorrido (repreguntas de la ventana 1)\n'+trail.map(t=>'- '+t).join('\n')+'\n\n':'')+'## Fuentes\n'+(list.length?list.map(s=>`[${s.n}] ${s.title} - ${s.url}`).join('\n'):'Ninguna fuente citada.')+'\n\n---\nGenerado con Agapornis (IA gratuita; contrasta siempre con las fuentes).\n';
+  $('btnInforme').disabled=false;
+}
+$('btnInforme').addEventListener('click',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lastReport],{type:'text/markdown'}));a.download='agapornis-informe.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);});
 $('btnCopiar').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(lastMd);$('estado').textContent='Copiado';}catch{$('estado').textContent='No se pudo copiar';}});
 $('btnDescargar').addEventListener('click',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lastMd],{type:'text/markdown'}));a.download='agapornis.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);});
 

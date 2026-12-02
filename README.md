@@ -12,3 +12,5 @@ Dos ventanas de texto y una de resultados compartidos. En la ventana 1 escribes 
 Puedes adjuntar un archivo de texto (.txt o .md) a la pregunta inicial. Se lee en tu navegador (no se sube a ningún sitio propio) y, como parte de la pregunta, llega a la IA gratuita; se usan los primeros 6000 caracteres.
 
 Sonido: al aparecer un mensaje en la Ventana 1 o en la Ventana 2 suena un breve canto de agapornis distinto para cada una. Está sintetizado en el navegador con Web Audio (sin archivos ni licencias). Se activa al pulsar Empezar y se silencia con el botón 🔊.
+
+Informe: el botón «Descargar informe .md» baja un informe completo (pregunta inicial, resumen, respuesta depurada, rondas, repreguntas y fuentes). «Descargar .md» baja solo el resultado compartido.

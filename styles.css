@@ -42,3 +42,4 @@ footer{margin:14px 0 6px;color:var(--mute);font-size:.75rem;text-align:center}
 .adjunto{display:flex;gap:8px;align-items:center;color:var(--amber,#ffb300);font-size:.9rem}
 .adjunto button{padding:2px 8px}
 .acciones{display:flex;gap:8px;align-items:center}
+.adjunto[hidden]{display:none}
