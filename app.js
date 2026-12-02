@@ -4,9 +4,11 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let ctrl=null,sources=[],lastMd='',lastReport='',trail=[],nRounds=0;
 
-function cite(text){ // escapa y convierte [n] en enlaces a la fuente
-  return esc(text).replace(/\[(\d{1,2})\]/g,(m,n)=>{const s=sources.find(x=>x.n==n);return s?`<a href="${esc(s.url)}" target="_blank" rel="noopener">[${n}]</a>`:m;});
+const strip=t=>String(t||'').replace(/\s*\[\d{1,3}(?:\s*[,;–-]\s*\d{1,3})*\]/g,'').replace(/ +([.,;:!?])/g,'$1');
+function cite(text){ // escapa y quita las marcas [n] (la IA las usa internamente para saber qué fuentes se usaron)
+  return esc(strip(text));
 }
+
 let AC=null,mute=localStorage.getItem('agapornisMute')==='1';
 function chirp(win){
   if(mute)return;
@@ -51,9 +53,9 @@ $('form').addEventListener('submit',async e=>{
   const max=$('rondas').value==='0'?Infinity:(parseInt($('rondas').value,10)||Infinity);
   const hooks={
     status:t=>{$('estado').textContent=t;},
-    ask:(t,r)=>{if(r>1)trail.push(`Ronda ${r}: ${t}`);return msg($('v1'),r===1?'Pregunta inicial':`Repregunta · ronda ${r}`,`<p>${esc(t)}</p>`);},
+    ask:(t,r)=>{if(r>1)trail.push(`Ronda ${r}: ${strip(t)}`);return msg($('v1'),r===1?'Pregunta inicial':`Repregunta · ronda ${r}`,`<p>${esc(r>1?strip(t):t)}</p>`);},
     answer:(t,r,found,queries,reg)=>{nRounds=Math.max(nRounds,r);sources=reg;msg($('v2'),`Respuesta · ronda ${r} · ${found.length} fuentes`,`<p>${cite(t).replace(/\n+/g,'</p><p>')}</p>`);},
-    verdict:(j,r)=>msg($('v1'),`Valoración · ronda ${r}`,`<p>${j.satisfied?'✔ Satisfecha. ':'✘ No satisfecha. '}${esc(j.reason)}</p>`,j.satisfied?'ok':''),
+    verdict:(j,r)=>msg($('v1'),`Valoración · ronda ${r}`,`<p>${j.satisfied?'✔ Satisfecha. ':'✘ No satisfecha. '}${esc(strip(j.reason))}</p>`,j.satisfied?'ok':''),
     final:(out,reg,sat)=>{sources=reg;render(q,out,reg,sat);buildReport(typed,out,reg,sat);}
   };
   try{
@@ -69,22 +71,24 @@ $('form').addEventListener('submit',async e=>{
 function render(q,out,reg,sat){
   const used=new Set([...(out.resumen+out.puntos.join(' ')).matchAll(/\[(\d+)\]/g)].map(m=>+m[1]));
   const list=reg.filter(s=>used.has(s.n));
+  out={...out,resumen:strip(out.resumen),puntos:out.puntos.map(strip),limites:strip(out.limites)};
   let html=`<div class="res"><p>${cite(out.resumen)}</p>`;
   if(out.puntos.length)html+='<h3>Puntos</h3><ul>'+out.puntos.map(p=>`<li>${cite(p)}</li>`).join('')+'</ul>';
   if(out.limites)html+=`<h3>Límites</h3><p>${cite(out.limites)}</p>`;
-  html+=`<h3>Fuentes</h3>`+(list.length?'<ol style="list-style:none;padding-left:0">'+list.map(s=>`<li>[${s.n}] <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a> (${esc(s.src)})</li>`).join('')+'</ol>':'<p class="vacio">Ninguna fuente citada.</p>');
+  html+=`<h3>Fuentes</h3>`+(list.length?'<ol style="list-style:none;padding-left:0">'+list.map(s=>`<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a> · <span class="vacio">${esc(s.url)}</span></li>`).join('')+'</ol>':'<p class="vacio">Ninguna fuente citada.</p>');
   html+=`<p class="vacio">${sat?'La ventana 1 quedó satisfecha.':'La ventana 1 no quedó satisfecha del todo.'}</p></div>`;
   $('res').innerHTML=html;
-  lastMd=`# ${q}\n\n${out.resumen}\n\n`+(out.puntos.length?'## Puntos\n'+out.puntos.map(p=>'- '+p).join('\n')+'\n\n':'')+(out.limites?`## Límites\n${out.limites}\n\n`:'')+'## Fuentes\n'+list.map(s=>`[${s.n}] ${s.title} - ${s.url}`).join('\n')+'\n';
+  lastMd=`# ${q}\n\n${out.resumen}\n\n`+(out.puntos.length?'## Puntos\n'+out.puntos.map(p=>'- '+p).join('\n')+'\n\n':'')+(out.limites?`## Límites\n${out.limites}\n\n`:'')+'## Fuentes\n'+list.map(s=>`- ${s.title}: ${s.url}`).join('\n')+'\n';
   $('btnCopiar').disabled=$('btnDescargar').disabled=false;
 }
 function buildReport(typed,out,reg,sat){
   const used=new Set([...(out.resumen+out.puntos.join(' ')).matchAll(/\[(\d+)\]/g)].map(m=>+m[1]));
   const list=reg.filter(s=>used.has(s.n));
+  out={...out,resumen:strip(out.resumen),puntos:out.puntos.map(strip),limites:strip(out.limites)};
   const fecha=new Date().toLocaleString('es-ES');
   const q=(typed||'(sin texto: solo archivo adjunto)')+(adj?`\n\nArchivo adjunto: ${adj.name}`:'');
   const firstSentences=(out.resumen.match(/[^.!?]+[.!?]+(\s*\[\d+\])*/g)||[out.resumen]).slice(0,2).join(' ').trim();
-  lastReport=`# Informe de Agapornis\n\n_${fecha}_\n\n## Pregunta inicial\n${q}\n\n## Resumen de lo conseguido\n${firstSentences}\n\n**Rondas:** ${nRounds||1}. **Resultado:** ${sat?'la ventana 1 quedó satisfecha.':'la ventana 1 no quedó satisfecha del todo.'}\n\n## Respuesta depurada\n${out.resumen}\n\n`+(out.puntos.length?'### Puntos\n'+out.puntos.map(p=>'- '+p).join('\n')+'\n\n':'')+(out.limites?`## Límites\n${out.limites}\n\n`:'')+(trail.length?'## Recorrido (repreguntas de la ventana 1)\n'+trail.map(t=>'- '+t).join('\n')+'\n\n':'')+'## Fuentes\n'+(list.length?list.map(s=>`[${s.n}] ${s.title} - ${s.url}`).join('\n'):'Ninguna fuente citada.')+'\n\n---\nGenerado con Agapornis (IA gratuita; contrasta siempre con las fuentes).\n';
+  lastReport=`# Informe de Agapornis\n\n_${fecha}_\n\n## Pregunta inicial\n${q}\n\n## Resumen de lo conseguido\n${firstSentences}\n\n**Rondas:** ${nRounds||1}. **Resultado:** ${sat?'la ventana 1 quedó satisfecha.':'la ventana 1 no quedó satisfecha del todo.'}\n\n## Respuesta depurada\n${out.resumen}\n\n`+(out.puntos.length?'### Puntos\n'+out.puntos.map(p=>'- '+p).join('\n')+'\n\n':'')+(out.limites?`## Límites\n${out.limites}\n\n`:'')+(trail.length?'## Recorrido (repreguntas de la ventana 1)\n'+trail.map(t=>'- '+t).join('\n')+'\n\n':'')+'## Fuentes\n'+(list.length?list.map(s=>`- ${s.title}: ${s.url}`).join('\n'):'Ninguna fuente citada.')+'\n\n---\nGenerado con Agapornis (IA gratuita; contrasta siempre con las fuentes).\n';
   lastMd=lastReport;
 }
 $('btnCopiar').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(lastMd);$('estado').textContent='Copiado';}catch{$('estado').textContent='No se pudo copiar';}});
