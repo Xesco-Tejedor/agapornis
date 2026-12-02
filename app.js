@@ -2,7 +2,7 @@ import {run,detectOllama,ollamaModels,ollamaChoice,setOllamaChoice} from './engi
 const MAXF=6000;let adj=null;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let ctrl=null,sources=[],lastMd='',lastReport='',trail=[],nRounds=0;
+let epoch=0,ctrl=null,sources=[],lastMd='',lastReport='',trail=[],nRounds=0;
 
 const strip=t=>String(t||'').replace(/\s*\[\d{1,3}(?:\s*[,;–-]\s*\d{1,3})*\]/g,'').replace(/ +([.,;:!?])/g,'$1');
 function cite(text){ // escapa y quita las marcas [n] (la IA las usa internamente para saber qué fuentes se usaron)
@@ -44,28 +44,40 @@ function setBusy(b){$('btnIniciar').disabled=b;$('btnParar').disabled=!b;$('preg
 
 $('btnGuia').addEventListener('click',()=>{const g=$('guia');g.hidden=!g.hidden;$('btnGuia').setAttribute('aria-expanded',String(!g.hidden));});
 $('btnParar').addEventListener('click',()=>ctrl&&ctrl.abort());
+$('btnNuevo').addEventListener('click',()=>{
+  epoch++;if(ctrl){ctrl.abort();ctrl=null;}
+  $('v1').innerHTML='';$('v2').innerHTML='';
+  $('res').innerHTML='<p class="vacio">Aquí aparecerá la respuesta depurada, con sus fuentes.</p>';
+  sources=[];lastMd='';lastReport='';trail=[];nRounds=0;adj=null;
+  $('archivo').value='';$('adjunto').hidden=true;$('adjuntoNombre').textContent='';
+  $('pregunta').value='';$('estado').textContent='';
+  $('btnCopiar').disabled=$('btnDescargar').disabled=true;
+  setBusy(false);$('pregunta').focus();
+});
 
 $('form').addEventListener('submit',async e=>{
   e.preventDefault();
   const typed=$('pregunta').value.trim();if(!typed&&!adj){$('estado').textContent='Escribe una pregunta o adjunta un archivo .txt o .md';return;}
   const q=(typed||'Resume y analiza el archivo adjunto y busca información para completarlo.')+(adj?`\n\n[Archivo adjunto: ${adj.name}]\n${adj.text}`:'');
-  reset();setBusy(true);ctrl=new AbortController();
+  reset();setBusy(true);ctrl=new AbortController();const my=++epoch;const live=()=>my===epoch;
   const max=$('rondas').value==='0'?Infinity:(parseInt($('rondas').value,10)||Infinity);
   const hooks={
-    status:t=>{$('estado').textContent=t;},
-    ask:(t,r)=>{if(r>1)trail.push(`Ronda ${r}: ${strip(t)}`);return msg($('v1'),r===1?'Pregunta inicial':`Repregunta · ronda ${r}`,`<p>${esc(r>1?strip(t):t)}</p>`);},
-    answer:(t,r,found,queries,reg)=>{nRounds=Math.max(nRounds,r);sources=reg;msg($('v2'),`Respuesta · ronda ${r} · ${found.length} fuentes`,`<p>${cite(t).replace(/\n+/g,'</p><p>')}</p>`);},
-    verdict:(j,r)=>msg($('v1'),`Valoración · ronda ${r}`,`<p>${j.satisfied?'✔ Satisfecha. ':'✘ No satisfecha. '}${esc(strip(j.reason))}</p>`,j.satisfied?'ok':''),
-    final:(out,reg,sat)=>{sources=reg;render(q,out,reg,sat);buildReport(typed,out,reg,sat);}
+    status:t=>{if(!live())return;$('estado').textContent=t;},
+    ask:(t,r)=>{if(!live())return;if(r>1)trail.push(`Ronda ${r}: ${strip(t)}`);return msg($('v1'),r===1?'Pregunta inicial':`Repregunta · ronda ${r}`,`<p>${esc(r>1?strip(t):t)}</p>`);},
+    answer:(t,r,found,queries,reg)=>{if(!live())return;nRounds=Math.max(nRounds,r);sources=reg;msg($('v2'),`Respuesta · ronda ${r} · ${found.length} fuentes`,`<p>${cite(t).replace(/\n+/g,'</p><p>')}</p>`);},
+    verdict:(j,r)=>live()&&msg($('v1'),`Valoración · ronda ${r}`,`<p>${j.satisfied?'✔ Satisfecha. ':'✘ No satisfecha. '}${esc(strip(j.reason))}</p>`,j.satisfied?'ok':''),
+    final:(out,reg,sat)=>{if(!live())return;sources=reg;render(q,out,reg,sat);buildReport(typed,out,reg,sat);}
   };
   try{
     await run(q,max,hooks,{signal:ctrl.signal});
+    if(!live())return;
     $('estado').textContent='Terminado';
   }catch(err){
+    if(!live())return;
     $('estado').textContent='';
     const m=err.name==='AbortError'?'Detenido por ti.':err.message;
     $('res').innerHTML=`<p class="error">${esc(m)}</p>`+($('v2').children.length?'<p class="vacio">Las rondas ya hechas siguen visibles arriba.</p>':'');
-  }finally{setBusy(false);ctrl=null;}
+  }finally{if(live()){setBusy(false);ctrl=null;}}
 });
 
 function render(q,out,reg,sat){
