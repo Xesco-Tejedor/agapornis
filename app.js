@@ -34,11 +34,42 @@ function msg(box,label,html,cls=''){
 function reset(){$('v1').innerHTML='';$('v2').innerHTML='';$('res').innerHTML='<p class="vacio">Trabajando…</p>';sources=[];lastMd='';lastReport='';trail=[];nRounds=0;$('btnCopiar').disabled=$('btnDescargar').disabled=true;}
 $('btnAdjuntar').addEventListener('click',()=>$('archivo').click());
 $('btnQuitar').addEventListener('click',()=>{adj=null;$('archivo').value='';$('adjunto').hidden=true;});
+const PDFJS='https://cdn.jsdelivr.net/npm/pdfjs-dist@5.4.149/build/';
+const MAXPDF=20*1024*1024,MAXPAG=40;
+async function pdfText(file,onProgress){
+  const lib=await import(PDFJS+'pdf.min.mjs');
+  const wsrc=await (await fetch(PDFJS+'pdf.worker.min.mjs')).text();
+  lib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([wsrc],{type:'text/javascript'}));
+  const doc=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
+  let out='',read=0;
+  for(let p=1;p<=Math.min(doc.numPages,MAXPAG)&&out.length<MAXF*1.2;p++){
+    const pg=await doc.getPage(p);const c=await pg.getTextContent();
+    out+=c.items.map(x=>x.str+(x.hasEOL?'\n':' ')).join('')+'\n';read=p;
+    if(onProgress)onProgress(p,doc.numPages);
+  }
+  const t=out.replace(/[ \t]+/g,' ').replace(/\n{3,}/g,'\n\n').trim();
+  doc.destroy();
+  return {text:t,pages:doc.numPages,read};
+}
 $('archivo').addEventListener('change',async()=>{
   const f=$('archivo').files[0];if(!f)return;
-  if(!/\.(txt|md)$/i.test(f.name)){$('estado').textContent='Solo se admiten archivos de texto: .txt o .md';$('archivo').value='';return;}
-  let t=(await f.text()).trim();const cut=t.length>MAXF;if(cut)t=t.slice(0,MAXF);
-  adj={name:f.name,text:t};$('adjuntoNombre').textContent='📎 '+f.name+(cut?` (se usan los primeros ${MAXF} caracteres)`:'');$('adjunto').hidden=false;$('estado').textContent='';
+  const bad=m=>{$('estado').textContent=m;$('archivo').value='';};
+  const isPdf=/\.pdf$/i.test(f.name)||f.type==='application/pdf';
+  if(!isPdf&&!/\.(txt|md)$/i.test(f.name))return bad('Solo se admiten .txt, .md o .pdf');
+  let t,note='';
+  if(isPdf){
+    if(f.size>MAXPDF)return bad('El PDF pesa más de 20 MB; prueba con uno más pequeño.');
+    $('estado').textContent='Leyendo el PDF…';
+    try{
+      const r=await pdfText(f,(p,n)=>{$('estado').textContent=`Leyendo el PDF… página ${p} de ${n}`;});
+      t=r.text;
+      if(t.replace(/\s/g,'').length<20)return bad('No se encontró texto en el PDF (parece escaneado, solo imágenes). Prueba con otro PDF o un .txt.');
+      if(r.read<r.pages)note=` (leídas las primeras ${r.read} de ${r.pages} páginas)`;
+    }catch(e){return bad('No se pudo leer el PDF ('+(e&&e.message||'error')+').');}
+    $('estado').textContent='';
+  }else t=(await f.text()).trim();
+  const cut=t.length>MAXF;if(cut)t=t.slice(0,MAXF);
+  adj={name:f.name,text:t};$('adjuntoNombre').textContent='📎 '+f.name+note+(cut?` (se usan los primeros ${MAXF} caracteres)`:'');$('adjunto').hidden=false;
 });
 function setBusy(b){$('btnIniciar').disabled=b;$('btnParar').disabled=!b;$('pregunta').disabled=b;$('btnAdjuntar').disabled=b;$('btnQuitar').disabled=b;$('rondas').disabled=b;}
 

@@ -23,9 +23,9 @@
 <form id="form" class="entrada">
   <label for="pregunta">Pregunta inicial</label>
   <div class="fila">
-    <input id="pregunta" type="text" maxlength="400" placeholder="Escribe tu pregunta. Puedes adjuntar archivos de texto (.txt o .md)" autocomplete="off">
-    <button id="btnAdjuntar" type="button" class="ghost" title="Adjuntar archivo de texto (.txt o .md)">📎 Adjuntar</button>
-    <input id="archivo" type="file" accept=".txt,.md,text/plain,text/markdown" hidden>
+    <input id="pregunta" type="text" maxlength="400" placeholder="Escribe tu pregunta. Puedes adjuntar .txt, .md o .pdf" autocomplete="off">
+    <button id="btnAdjuntar" type="button" class="ghost" title="Adjuntar un archivo .txt, .md o .pdf">📎 Adjuntar</button>
+    <input id="archivo" type="file" accept=".txt,.md,.pdf,text/plain,text/markdown,application/pdf" hidden>
     <button id="btnIniciar" type="submit">Empezar</button>
     <button id="btnParar" type="button" class="ghost" disabled>Parar</button>
     <button id="btnNuevo" type="button" class="ghost" title="Borra las dos ventanas y el resultado para empezar un diálogo nuevo">Nuevo diálogo</button>
@@ -58,6 +58,6 @@
 </section>
 
 <footer>Fuentes: web abierta (DuckDuckGo) y Wikipedia (CC BY-SA). IA gratuita compartida. Nada se guarda fuera de esta página.</footer>
-<script type="module" src="app.js?v=18"></script>
+<script type="module" src="app.js?v=19"></script>
 </body>
 </html>

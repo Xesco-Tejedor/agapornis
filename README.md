@@ -9,7 +9,7 @@ Dos ventanas de texto y una de resultados compartidos. En la ventana 1 escribes 
 - Estado de verificación: interfaz probada en escritorio y móvil con una IA simulada. La prueba con la IA real depende del cupo gratuito y se anota abajo cuando se haga.
 
 
-Puedes adjuntar un archivo de texto (.txt o .md) a la pregunta inicial. Se lee en tu navegador (no se sube a ningún sitio propio) y, como parte de la pregunta, llega a la IA gratuita; se usan los primeros 6000 caracteres.
+Puedes adjuntar un archivo .txt, .md o .pdf (hasta 20 MB; de los PDF se leen como máximo 40 páginas) a la pregunta inicial. Se lee en tu navegador (no se sube a ningún sitio propio; para PDF se carga la librería pdf.js desde jsDelivr) y, como parte de la pregunta, llega a la IA gratuita; se usan los primeros 6000 caracteres. Los PDF escaneados (solo imágenes) no tienen texto y se avisa.
 
 Sonido: al aparecer un mensaje en la Ventana 1 o en la Ventana 2 suena un breve canto de agapornis distinto para cada una. Está sintetizado en el navegador con Web Audio (sin archivos ni licencias). Se activa al pulsar Empezar y se silencia con el botón 🔊.
 
