@@ -228,12 +228,19 @@ export async function run(question,maxRounds,hooks,{signal,fetcher=fetch}={}){
   }catch(e){
     if(e.name==='AbortError')stopReason='Detenido por ti.';
     else stopReason=e.message;
-    if(!answers.length)throw e;
+    if(!answers.length){
+      if(e.name!=='AbortError')throw e;
+      const cites=registry.slice(0,8).map(s=>'['+s.n+']').join(' ');
+      const out0={resumen:'Detenido antes de que hubiera una primera respuesta redactada, así que todavía no hay resultado.'+(cites?' Fuentes localizadas hasta ese momento: '+cites+'.':''),puntos:[],limites:'Detenido por ti. Con IA local lenta, la primera respuesta puede tardar varios minutos: espera a que aparezca una respuesta en la ventana 2 antes de pulsar Parar.'};
+      hooks.final(out0,registry,false);
+      return {out:out0,sources:registry,satisfied:false,answers};
+    }
   }
   hooks.status('Depurando resultado…');
   let out;
-  try{out=await refine(question,answers,registry,satisfied,{fetcher,limit:4});}
-  catch(e){out={resumen:last,puntos:[],limites:'No se pudo depurar: se muestra la última respuesta.'};}
+  const stopped=stopReason==='Detenido por ti.';
+  try{out=await refine(question,answers,registry,satisfied,{fetcher,limit:4,...(stopped?{signal:AbortSignal.timeout(15000)}:{})});}
+  catch(e){out={resumen:last,puntos:[],limites:stopped?'Detenido por ti: no hubo tiempo de depurar con la IA, se muestra la última respuesta tal cual.':'No se pudo depurar: se muestra la última respuesta.'};}
   const extra=[stopReason,...new Set(notes)].filter(Boolean).join(' ');
   if(extra)out.limites=(extra+' '+(out.limites||'')).trim();
   hooks.final(out,registry,satisfied);
