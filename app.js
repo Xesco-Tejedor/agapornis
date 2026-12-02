@@ -1,4 +1,4 @@
-import {run} from './engine.js?v=7';
+import {run} from './engine.js?v=8';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let ctrl=null,sources=[],lastMd='';
@@ -51,4 +51,4 @@ function render(q,out,reg,sat){
   $('btnCopiar').disabled=$('btnDescargar').disabled=false;
 }
 $('btnCopiar').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(lastMd);$('estado').textContent='Copiado';}catch{$('estado').textContent='No se pudo copiar';}});
-$('btnDescargar').addEventListener('click',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lastMd],{type:'text/markdown'}));a.download='agapurnis.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);});
+$('btnDescargar').addEventListener('click',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lastMd],{type:'text/markdown'}));a.download='agapornis.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);});
