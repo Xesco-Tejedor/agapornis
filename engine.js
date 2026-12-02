@@ -19,6 +19,28 @@ const wait=(ms,signal)=>new Promise((res,rej)=>{
   const t=setTimeout(res,ms);
   signal?.addEventListener('abort',()=>{clearTimeout(t);rej(new DOMException('Aborted','AbortError'));},{once:true});
 });
+const OLLAMA='http://localhost:11434';
+let ollamaInfo={model:null,at:0,list:[]};
+const LS=()=>{try{return globalThis.localStorage}catch{return null}};
+export const ollamaModels=()=>ollamaInfo.list.slice();
+export const ollamaChoice=()=>ollamaInfo.model;
+export function setOllamaChoice(n){if(ollamaInfo.list.some(m=>m.name===n)){ollamaInfo.model=n;try{LS()?.setItem('agapornisOllama',n);}catch{}}}
+// Detecta Ollama en el propio equipo del usuario (opcional). Si no responde, se ignora sin ruido.
+export async function detectOllama({fetcher=fetch,force=false}={}){
+  if(!force&&ollamaInfo.at&&Date.now()-ollamaInfo.at<(ollamaInfo.model?600000:45000))return ollamaInfo.model;
+  ollamaInfo={model:null,at:Date.now(),list:[]};
+  try{
+    const c=new AbortController();const t=setTimeout(()=>c.abort(),1500);
+    const r=await fetcher(OLLAMA+'/api/tags',{signal:c.signal});clearTimeout(t);
+    if(!r.ok)return null;
+    const d=await r.json();
+    const list=(d.models||[]).filter(m=>m.name&&!/embed|bert|minilm|bge|clip/i.test(m.name)&&!/-cloud$|:cloud$/i.test(m.name)).map(m=>({name:m.name,size:m.size||0})).sort((a,b)=>a.size-b.size);
+    ollamaInfo.list=list;
+    let saved=null;try{saved=LS()?.getItem('agapornisOllama');}catch{}
+    ollamaInfo.model=(list.find(m=>m.name===saved)||list[0]||{}).name||null;
+  }catch{ollamaInfo.model=null;}
+  return ollamaInfo.model;
+}
 const POLLI='https://text.pollinations.ai/openai';
 
 // Nunca se rinde por cupo: si todos los modelos gratuitos dicen 429/saturado, espera (1.ª espera 8 s, hasta 60 s) y repite
@@ -27,6 +49,8 @@ export async function ai(system,user,{json=true,signal,fetcher=fetch,onSwitch,on
   const mk=model=>({systemInstruction:{parts:[{text:system}]},contents:[{role:'user',parts:[{text:user}]}],
     generationConfig:{temperature:0.4,...(json?{responseMimeType:'application/json'}:{})},freeModel:model});
   const route=[];
+  const om=await detectOllama({fetcher});
+  if(om)route.push({p:'ollama',m:om});
   for(let i=0;i<FREE_MODELS.length;i++)route.push({p:'openrouter',m:FREE_MODELS[(current+i)%FREE_MODELS.length]});
   route.push({p:'gemini',m:'gemini'});
   route.push({p:'pollinations',m:'pollinations'});
@@ -36,7 +60,12 @@ export async function ai(system,user,{json=true,signal,fetcher=fetch,onSwitch,on
     for(const step of route){
       try{
         let text='',model=step.m;
-        if(step.p==='pollinations'){
+        if(step.p==='ollama'){
+          const r=await fetcher(OLLAMA+'/api/chat',{method:'POST',signal,body:JSON.stringify({model:step.m,stream:false,think:false,...(json?{format:'json'}:{}),options:{temperature:0.4},messages:[{role:'system',content:system},{role:'user',content:user}]})});
+          let d;try{d=await r.json();}catch{last=new Error('Ollama no devolvió JSON ('+r.status+').');continue;}
+          if(!r.ok||d.error){last=new Error('Ollama local: '+(d.error||r.status));ollamaInfo={model:null,at:Date.now(),list:[]};continue;}
+          text=(d.message?.content||'').trim();model='Ollama local · '+step.m;
+        }else if(step.p==='pollinations'){
           const r=await fetcher(POLLI,{method:'POST',headers:{'Content-Type':'application/json'},signal,body:JSON.stringify({model:'openai',messages:[{role:'system',content:system},{role:'user',content:user}],...(json?{response_format:{type:'json_object'}}:{})})});
           let d;try{d=await r.json();}catch{last=new Error('Pollinations no devolvió JSON ('+r.status+').');continue;}
           if(r.status===429||r.status===402||d.error?.code===429){quota=true;last=new Error('Cupo gratuito agotado (429).');continue;}

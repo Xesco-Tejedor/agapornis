@@ -1,4 +1,4 @@
-import {run} from './engine.js?v=8';
+import {run,detectOllama,ollamaModels,ollamaChoice,setOllamaChoice} from './engine.js?v=9';
 const MAXF=6000;let adj=null;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -95,3 +95,13 @@ function pintaSonido(){bs.textContent=mute?'🔇':'🔊';bs.setAttribute('aria-p
 bs.addEventListener('click',()=>{mute=!mute;localStorage.setItem('agapornisMute',mute?'1':'0');pintaSonido();if(!mute)chirp('v1');});
 pintaSonido();
 $('form').addEventListener('submit',()=>{try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume();}catch(e){}},true);
+
+async function initOllama(){
+  const m=await detectOllama({force:true});
+  const box=$('ollamaBox'),sel=$('ollamaSel');
+  if(!m){box.hidden=true;return;}
+  sel.innerHTML=ollamaModels().map(o=>`<option value="${esc(o.name)}">${esc(o.name)} (${(o.size/1e9).toFixed(1)} GB)</option>`).join('');
+  sel.value=ollamaChoice();box.hidden=false;
+}
+$('ollamaSel').addEventListener('change',e=>setOllamaChoice(e.target.value));
+initOllama();

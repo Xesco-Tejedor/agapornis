@@ -14,3 +14,5 @@ Puedes adjuntar un archivo de texto (.txt o .md) a la pregunta inicial. Se lee e
 Sonido: al aparecer un mensaje en la Ventana 1 o en la Ventana 2 suena un breve canto de agapornis distinto para cada una. Está sintetizado en el navegador con Web Audio (sin archivos ni licencias). Se activa al pulsar Empezar y se silencia con el botón 🔊.
 
 Informe: «Descargar .md» (y «Copiar») entregan el informe completo cuando el diálogo termina o lo detienes: pregunta inicial, resumen, respuesta depurada, límites, rondas, repreguntas y fuentes.
+
+IA local opcional: si tienes Ollama en tu ordenador (http://localhost:11434) con OLLAMA_ORIGINS=https://xesco-tejedor.github.io, Agapornis lo detecta, lo usa primero (sin cuota ni esperas) y te deja elegir el modelo. Si no está, usa la IA gratuita en la nube como siempre.
