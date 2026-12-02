@@ -61,7 +61,7 @@ export async function ai(system,user,{json=true,signal,fetcher=fetch,onSwitch,on
       try{
         let text='',model=step.m;
         if(step.p==='ollama'){
-          const r=await fetcher(OLLAMA+'/api/chat',{method:'POST',signal,body:JSON.stringify({model:step.m,stream:false,think:false,...(json?{format:'json'}:{}),options:{temperature:0.4},messages:[{role:'system',content:system},{role:'user',content:user}]})});
+          const r=await fetcher(OLLAMA+'/api/chat',{method:'POST',signal,body:JSON.stringify({model:step.m,stream:false,think:false,...(json?{format:'json'}:{}),options:{temperature:0.4,num_ctx:12288},messages:[{role:'system',content:system},{role:'user',content:user}]})});
           let d;try{d=await r.json();}catch{last=new Error('Ollama no devolvió JSON ('+r.status+').');continue;}
           if(!r.ok||d.error){last=new Error('Ollama local: '+(d.error||r.status));ollamaInfo={model:null,at:Date.now(),list:[]};continue;}
           text=(d.message?.content||'').trim();model='Ollama local · '+step.m;
@@ -291,4 +291,39 @@ export async function run(question,maxRounds,hooks,{signal,fetcher=fetch}={}){
   if(extra)out.limites=(extra+' '+(out.limites||'')).trim();
   hooks.final(out,registry,satisfied);
   return {out,sources:registry,satisfied,answers};
+}
+
+
+// Documentos largos: se leen enteros, por partes. Cada parte se resume fielmente y los resúmenes se unen
+// (y se vuelven a resumir si aún no caben) hasta que el conjunto cabe en el contexto de la IA gratuita.
+export const DOC_DIRECT=6000;   // hasta este tamaño el documento pasa literal
+const CHUNK=6000;
+export function splitChunks(text,size=CHUNK){
+  const out=[];let rest=String(text).trim();
+  while(rest.length>size){
+    let cut=rest.lastIndexOf('\n\n',size);
+    if(cut<size*0.5)cut=rest.lastIndexOf('\n',size);
+    if(cut<size*0.5)cut=Math.max(rest.lastIndexOf('. ',size)+1,0);
+    if(cut<size*0.5)cut=size;
+    out.push(rest.slice(0,cut).trim());rest=rest.slice(cut).trim();
+  }
+  if(rest)out.push(rest);
+  return out;
+}
+export async function digestDocument(name,text,opts={},onProgress){
+  const sys=`${SAFE} Resume con fidelidad esta parte de un documento. Conserva nombres, cifras, fechas, definiciones, argumentos y la estructura; no inventes nada ni añadas opiniones. Escribe en español, en texto corrido y denso, unas 150 a 200 palabras. Devuelve solo el resumen.`;
+  let parts=splitChunks(text),level=1,calls=0,total=parts.length;
+  let notes;
+  for(;;){
+    const res=[];
+    for(let i=0;i<parts.length;i++){
+      if(onProgress)onProgress({level,i:i+1,n:parts.length,calls});
+      const r=await ai(sys,`Documento: ${name}\nParte ${i+1} de ${parts.length}${level>1?' (resúmenes ya hechos de partes anteriores)':''}:\n\n${parts[i]}`,{...opts,json:false});
+      calls++;res.push(String(r).trim());
+    }
+    notes=res.map((r,i)=>`(Parte ${i+1}) ${r}`).join('\n\n');
+    if(notes.length<=DOC_DIRECT||level>=4||res.length===1)break;
+    parts=splitChunks(notes,CHUNK);level++;
+  }
+  return {notes,calls,parts:total,levels:level,tooLong:notes.length>DOC_DIRECT*1.5};
 }

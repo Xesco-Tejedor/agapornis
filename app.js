@@ -1,5 +1,5 @@
-import {run,detectOllama,ollamaModels,ollamaChoice,setOllamaChoice} from './engine.js?v=12';
-const MAXF=6000;let adj=null;
+import {run,digestDocument,DOC_DIRECT,detectOllama,ollamaModels,ollamaChoice,setOllamaChoice} from './engine.js?v=13';
+let adj=null;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let epoch=0,ctrl=null,sources=[],lastMd='',lastReport='',trail=[],nRounds=0;
@@ -35,14 +35,14 @@ function reset(){$('v1').innerHTML='';$('v2').innerHTML='';$('res').innerHTML='<
 $('btnAdjuntar').addEventListener('click',()=>$('archivo').click());
 $('btnQuitar').addEventListener('click',()=>{adj=null;$('archivo').value='';$('adjunto').hidden=true;});
 const PDFJS='https://cdn.jsdelivr.net/npm/pdfjs-dist@5.4.149/build/';
-const MAXPDF=20*1024*1024,MAXPAG=40;
+const MAXPDF=60*1024*1024;
 async function pdfText(file,onProgress){
   const lib=await import(PDFJS+'pdf.min.mjs');
   const wsrc=await (await fetch(PDFJS+'pdf.worker.min.mjs')).text();
   lib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([wsrc],{type:'text/javascript'}));
   const doc=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
   let out='',read=0;
-  for(let p=1;p<=Math.min(doc.numPages,MAXPAG)&&out.length<MAXF*1.2;p++){
+  for(let p=1;p<=doc.numPages;p++){
     const pg=await doc.getPage(p);const c=await pg.getTextContent();
     out+=c.items.map(x=>x.str+(x.hasEOL?'\n':' ')).join('')+'\n';read=p;
     if(onProgress)onProgress(p,doc.numPages);
@@ -58,18 +58,17 @@ $('archivo').addEventListener('change',async()=>{
   if(!isPdf&&!/\.(txt|md)$/i.test(f.name))return bad('Solo se admiten .txt, .md o .pdf');
   let t,note='';
   if(isPdf){
-    if(f.size>MAXPDF)return bad('El PDF pesa más de 20 MB; prueba con uno más pequeño.');
+    if(f.size>MAXPDF)return bad('El PDF pesa más de 60 MB; es demasiado para leerlo en el navegador.');
     $('estado').textContent='Leyendo el PDF…';
     try{
       const r=await pdfText(f,(p,n)=>{$('estado').textContent=`Leyendo el PDF… página ${p} de ${n}`;});
       t=r.text;
       if(t.replace(/\s/g,'').length<20)return bad('No se encontró texto en el PDF (parece escaneado, solo imágenes). Prueba con otro PDF o un .txt.');
-      if(r.read<r.pages)note=` (leídas las primeras ${r.read} de ${r.pages} páginas)`;
+      note=` (${r.pages} ${r.pages===1?'página':'páginas'})`;
     }catch(e){return bad('No se pudo leer el PDF ('+(e&&e.message||'error')+').');}
     $('estado').textContent='';
   }else t=(await f.text()).trim();
-  const cut=t.length>MAXF;if(cut)t=t.slice(0,MAXF);
-  adj={name:f.name,text:t};$('adjuntoNombre').textContent='📎 '+f.name+note+(cut?` (se usan los primeros ${MAXF} caracteres)`:'');$('adjunto').hidden=false;
+  adj={name:f.name,text:t,notes:null};$('adjuntoNombre').textContent='📎 '+f.name+note;$('adjunto').hidden=false;
 });
 function setBusy(b){$('btnIniciar').disabled=b;$('btnParar').disabled=!b;$('pregunta').disabled=b;$('btnAdjuntar').disabled=b;$('btnQuitar').disabled=b;$('rondas').disabled=b;}
 
@@ -88,18 +87,33 @@ $('btnNuevo').addEventListener('click',()=>{
 
 $('form').addEventListener('submit',async e=>{
   e.preventDefault();
-  const typed=$('pregunta').value.trim();if(!typed&&!adj){$('estado').textContent='Escribe una pregunta o adjunta un archivo .txt o .md';return;}
-  const q=(typed||'Resume y analiza el archivo adjunto y busca información para completarlo.')+(adj?`\n\n[Archivo adjunto: ${adj.name}]\n${adj.text}`:'');
+  const typed=$('pregunta').value.trim();if(!typed&&!adj){$('estado').textContent='Escribe una pregunta o adjunta un archivo .txt, .md o .pdf';return;}
+  const base=typed||'Resume y analiza el archivo adjunto y busca información para completarlo.';
+  const doc=adj;let q=base;
   reset();setBusy(true);ctrl=new AbortController();const my=++epoch;const live=()=>my===epoch;
   const max=$('rondas').value==='0'?Infinity:(parseInt($('rondas').value,10)||Infinity);
   const hooks={
     status:t=>{if(!live())return;$('estado').textContent=t;},
-    ask:(t,r)=>{if(!live())return;if(r>1)trail.push(`Ronda ${r}: ${strip(t)}`);return msg($('v1'),r===1?'Pregunta inicial':`Repregunta · ronda ${r}`,`<p>${esc(r>1?strip(t):t)}</p>`);},
+    ask:(t,r)=>{if(!live())return;if(r>1)trail.push(`Ronda ${r}: ${strip(t)}`);return msg($('v1'),r===1?'Pregunta inicial':`Repregunta · ronda ${r}`,`<p>${esc(r>1?strip(t):base)}${r===1&&doc?`<br><span class="vacio">📎 ${esc(doc.name)}</span>`:''}</p>`);},
     answer:(t,r,found,queries,reg)=>{if(!live())return;nRounds=Math.max(nRounds,r);sources=reg;msg($('v2'),`Respuesta · ronda ${r} · ${found.length} fuentes`,`<p>${cite(t).replace(/\n+/g,'</p><p>')}</p>`);},
     verdict:(j,r)=>live()&&msg($('v1'),`Valoración · ronda ${r}`,`<p>${j.satisfied?'✔ Satisfecha. ':'✘ No satisfecha. '}${esc(strip(j.reason))}</p>`,j.satisfied?'ok':''),
     final:(out,reg,sat)=>{if(!live())return;sources=reg;render(q,out,reg,sat);buildReport(typed,out,reg,sat);}
   };
   try{
+    if(doc){
+      let body=doc.text;
+      if(body.length>DOC_DIRECT){
+        if(!doc.notes){
+          const d=await digestDocument(doc.name,doc.text,{signal:ctrl.signal},p=>{if(live())$('estado').textContent=`Leyendo el documento entero por partes: ${p.i} de ${p.n}${p.level>1?' (condensando)':''}…`;});
+          doc.notes=d;
+        }
+        body=doc.notes.notes;
+        if(!live())return;
+        if(doc.notes.tooLong)hooks.status('El documento es muy largo: lo he condensado en varios pasos y puede perder detalle.');
+      }
+      q=base+`\n\n[Archivo adjunto: ${doc.name}${doc.text.length>DOC_DIRECT?` (documento completo, resumido fielmente por partes: ${doc.notes.parts} partes)`:''}]\n${body}`;
+    }
+    if(!live())return;
     await run(q,max,hooks,{signal:ctrl.signal});
     if(!live())return;
     $('estado').textContent='Terminado';
@@ -129,7 +143,7 @@ function buildReport(typed,out,reg,sat){
   const list=reg.filter(s=>used.has(s.n));
   out={...out,resumen:strip(out.resumen),puntos:out.puntos.map(strip),limites:strip(out.limites)};
   const fecha=new Date().toLocaleString('es-ES');
-  const q=(typed||'(sin texto: solo archivo adjunto)')+(adj?`\n\nArchivo adjunto: ${adj.name}`:'');
+  const q=(typed||'(sin texto: solo archivo adjunto)')+(adj?`\n\nArchivo adjunto: ${adj.name}${adj.notes?` (documento completo, analizado por partes: ${adj.notes.parts} partes, ${adj.notes.calls} llamadas a la IA)`:''}`:'');
   const firstSentences=(out.resumen.match(/[^.!?]+[.!?]+(\s*\[\d+\])*/g)||[out.resumen]).slice(0,2).join(' ').trim();
   lastReport=`# Informe de Agapornis\n\n_${fecha}_\n\n## Pregunta inicial\n${q}\n\n## Resumen de lo conseguido\n${firstSentences}\n\n**Rondas:** ${nRounds||1}. **Resultado:** ${sat?'la ventana 1 quedó satisfecha.':'la ventana 1 no quedó satisfecha del todo.'}\n\n## Respuesta depurada\n${out.resumen}\n\n`+(out.puntos.length?'### Puntos\n'+out.puntos.map(p=>'- '+p).join('\n')+'\n\n':'')+(out.limites?`## Límites\n${out.limites}\n\n`:'')+(trail.length?'## Recorrido (repreguntas de la ventana 1)\n'+trail.map(t=>'- '+t).join('\n')+'\n\n':'')+'## Fuentes\n'+(list.length?list.map(s=>`- ${s.title}: ${s.url}`).join('\n'):'Ninguna fuente citada.')+'\n\n---\nGenerado con Agapornis (IA gratuita; contrasta siempre con las fuentes).\n';
   lastMd=lastReport;
