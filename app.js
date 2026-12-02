@@ -29,7 +29,7 @@ function msg(box,label,html,cls=''){
   const d=document.createElement('div');d.className='msg '+cls;d.innerHTML=`<small>${esc(label)}</small>${html}`;
   box.appendChild(d);box.scrollTop=box.scrollHeight;
 }
-function reset(){$('v1').innerHTML='';$('v2').innerHTML='';$('res').innerHTML='<p class="vacio">Trabajando…</p>';sources=[];lastMd='';lastReport='';trail=[];nRounds=0;$('btnCopiar').disabled=$('btnDescargar').disabled=$('btnInforme').disabled=true;}
+function reset(){$('v1').innerHTML='';$('v2').innerHTML='';$('res').innerHTML='<p class="vacio">Trabajando…</p>';sources=[];lastMd='';lastReport='';trail=[];nRounds=0;$('btnCopiar').disabled=$('btnDescargar').disabled=true;}
 $('btnAdjuntar').addEventListener('click',()=>$('archivo').click());
 $('btnQuitar').addEventListener('click',()=>{adj=null;$('archivo').value='';$('adjunto').hidden=true;});
 $('archivo').addEventListener('change',async()=>{
@@ -85,11 +85,10 @@ function buildReport(typed,out,reg,sat){
   const q=(typed||'(sin texto: solo archivo adjunto)')+(adj?`\n\nArchivo adjunto: ${adj.name}`:'');
   const firstSentences=(out.resumen.match(/[^.!?]+[.!?]+(\s*\[\d+\])*/g)||[out.resumen]).slice(0,2).join(' ').trim();
   lastReport=`# Informe de Agapornis\n\n_${fecha}_\n\n## Pregunta inicial\n${q}\n\n## Resumen de lo conseguido\n${firstSentences}\n\n**Rondas:** ${nRounds||1}. **Resultado:** ${sat?'la ventana 1 quedó satisfecha.':'la ventana 1 no quedó satisfecha del todo.'}\n\n## Respuesta depurada\n${out.resumen}\n\n`+(out.puntos.length?'### Puntos\n'+out.puntos.map(p=>'- '+p).join('\n')+'\n\n':'')+(out.limites?`## Límites\n${out.limites}\n\n`:'')+(trail.length?'## Recorrido (repreguntas de la ventana 1)\n'+trail.map(t=>'- '+t).join('\n')+'\n\n':'')+'## Fuentes\n'+(list.length?list.map(s=>`[${s.n}] ${s.title} - ${s.url}`).join('\n'):'Ninguna fuente citada.')+'\n\n---\nGenerado con Agapornis (IA gratuita; contrasta siempre con las fuentes).\n';
-  $('btnInforme').disabled=false;
+  lastMd=lastReport;
 }
-$('btnInforme').addEventListener('click',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lastReport],{type:'text/markdown'}));a.download='agapornis-informe.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);});
 $('btnCopiar').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(lastMd);$('estado').textContent='Copiado';}catch{$('estado').textContent='No se pudo copiar';}});
-$('btnDescargar').addEventListener('click',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lastMd],{type:'text/markdown'}));a.download='agapornis.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);});
+$('btnDescargar').addEventListener('click',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lastMd],{type:'text/markdown'}));a.download='agapornis-informe.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);});
 
 const bs=$('btnSonido');
 function pintaSonido(){bs.textContent=mute?'🔇':'🔊';bs.setAttribute('aria-pressed',String(!mute));bs.title=mute?'Activar el canto del agapornis':'Silenciar el canto del agapornis';}

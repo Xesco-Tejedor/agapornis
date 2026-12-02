@@ -13,4 +13,4 @@ Puedes adjuntar un archivo de texto (.txt o .md) a la pregunta inicial. Se lee e
 
 Sonido: al aparecer un mensaje en la Ventana 1 o en la Ventana 2 suena un breve canto de agapornis distinto para cada una. Está sintetizado en el navegador con Web Audio (sin archivos ni licencias). Se activa al pulsar Empezar y se silencia con el botón 🔊.
 
-Informe: el botón «Descargar informe .md» baja un informe completo (pregunta inicial, resumen, respuesta depurada, rondas, repreguntas y fuentes). «Descargar .md» baja solo el resultado compartido.
+Informe: «Descargar .md» (y «Copiar») entregan el informe completo cuando el diálogo termina o lo detienes: pregunta inicial, resumen, respuesta depurada, límites, rondas, repreguntas y fuentes.
