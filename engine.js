@@ -37,7 +37,7 @@ export async function detectOllama({fetcher=fetch,force=false}={}){
     const list=(d.models||[]).filter(m=>m.name&&!/embed|bert|minilm|bge|clip/i.test(m.name)&&!/-cloud$|:cloud$/i.test(m.name)).map(m=>({name:m.name,size:m.size||0})).sort((a,b)=>a.size-b.size);
     ollamaInfo.list=list;
     let saved=null;try{saved=LS()?.getItem('agapornisOllama');}catch{}
-    ollamaInfo.model=(list.find(m=>m.name===saved)||list[0]||{}).name||null;
+    ollamaInfo.model=(list.find(m=>m.name===saved)||list.find(m=>/gemma-?4/i.test(m.name))||list[0]||{}).name||null;
   }catch{ollamaInfo.model=null;}
   return ollamaInfo.model;
 }

@@ -1,4 +1,4 @@
-import {run,detectOllama,ollamaModels,ollamaChoice,setOllamaChoice} from './engine.js?v=10';
+import {run,detectOllama,ollamaModels,ollamaChoice,setOllamaChoice} from './engine.js?v=11';
 const MAXF=6000;let adj=null;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
